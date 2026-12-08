@@ -1,26 +1,28 @@
-"use client";
+'use client';
 
-import { zodResolver } from "@hookform/resolvers/zod";
-import { loginSchema, type LoginInput } from "@finance/shared";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { zodResolver } from '@hookform/resolvers/zod';
+import { loginSchema, type LoginInput } from '@finance/shared';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
 
-import { Button } from "@/components/ui/button";
-import { FieldError, FormError } from "@/components/ui/form-message";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { PasswordInput } from "@/components/ui/password-input";
-import { ApiError } from "@/lib/api";
-import { authFormErrorMessage, login } from "@/lib/auth";
-import { focusOnMount, useFormError } from "@/lib/use-form-error";
+import { Button } from '@/components/ui/button';
+import { FieldError, FormError } from '@/components/ui/form-message';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
+import { ApiError } from '@/lib/api';
+import { authFormErrorMessage, login } from '@/lib/auth';
+import { useSetSessionUser } from '@/lib/session';
+import { focusOnMount, useFormError } from '@/lib/use-form-error';
 
-const FIELDS = ["email", "password"] as const satisfies readonly (keyof LoginInput)[];
+const FIELDS = ['email', 'password'] as const satisfies readonly (keyof LoginInput)[];
 
 /** Formulario de Inicio de sesión. Diseño y textos: docs/diseno/sistema-de-diseno.md §6.5. */
 export function LoginForm() {
   const router = useRouter();
   const formError = useFormError();
+  const setSessionUser = useSetSessionUser();
 
   const {
     register,
@@ -30,29 +32,32 @@ export function LoginForm() {
     formState: { errors, isSubmitting },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: '', password: '' },
   });
 
   const onSubmit = async (values: LoginInput) => {
     formError.clear();
     try {
-      await login(values);
-      router.push("/dashboard");
+      const { user } = await login(values);
+      setSessionUser(user);
+      router.push('/dashboard');
     } catch (error) {
       handleError(error);
     }
   };
 
   function handleError(error: unknown) {
-    if (error instanceof ApiError && error.code === "VALIDATION_ERROR" && error.fields) {
+    if (error instanceof ApiError && error.code === 'VALIDATION_ERROR' && error.fields) {
       const known = FIELDS.filter((field) => error.fields?.[field]);
       if (known.length > 0) {
-        known.forEach((field, i) => setError(field, { message: error.fields?.[field] }, { shouldFocus: i === 0 }));
+        known.forEach((field, i) =>
+          setError(field, { message: error.fields?.[field] }, { shouldFocus: i === 0 }),
+        );
         return;
       }
     }
-    if (error instanceof ApiError && error.code === "INVALID_CREDENTIALS") {
-      setValue("password", "");
+    if (error instanceof ApiError && error.code === 'INVALID_CREDENTIALS') {
+      setValue('password', '');
     }
     formError.show(authFormErrorMessage(error));
   }
@@ -67,7 +72,9 @@ export function LoginForm() {
         <p className="text-sm text-muted-foreground">Entra para ver a dónde se va tu dinero.</p>
       </header>
 
-      <FormError key={formError.key} ref={focusOnMount}>{formError.message}</FormError>
+      <FormError key={formError.key} ref={focusOnMount}>
+        {formError.message}
+      </FormError>
 
       <form
         noValidate
@@ -83,8 +90,8 @@ export function LoginForm() {
             autoComplete="email"
             placeholder="tu@correo.com"
             aria-invalid={!!emailError}
-            aria-describedby={emailError ? "email-error" : undefined}
-            {...register("email")}
+            aria-describedby={emailError ? 'email-error' : undefined}
+            {...register('email')}
           />
           <FieldError id="email-error">{emailError}</FieldError>
         </div>
@@ -95,20 +102,23 @@ export function LoginForm() {
             id="password"
             autoComplete="current-password"
             aria-invalid={!!passwordError}
-            aria-describedby={passwordError ? "password-error" : undefined}
-            {...register("password")}
+            aria-describedby={passwordError ? 'password-error' : undefined}
+            {...register('password')}
           />
           <FieldError id="password-error">{passwordError}</FieldError>
         </div>
 
         <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
-          {isSubmitting ? "Iniciando sesión…" : "Iniciar sesión"}
+          {isSubmitting ? 'Iniciando sesión…' : 'Iniciar sesión'}
         </Button>
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
-        ¿No tienes usuario?{" "}
-        <Link href="/registro" className="font-medium text-foreground underline-offset-4 hover:underline">
+        ¿No tienes usuario?{' '}
+        <Link
+          href="/registro"
+          className="font-medium text-foreground underline-offset-4 hover:underline"
+        >
           Crear usuario
         </Link>
       </p>

@@ -1,31 +1,21 @@
-import Link from "next/link";
+import { AppHeader } from "@/components/app-shell/app-header";
+import { BottomNav } from "@/components/app-shell/bottom-nav";
 
-const NAV = [
-  { href: "/dashboard", label: "Resumen" },
-  { href: "/transacciones", label: "Transacciones" },
-  { href: "/cuentas", label: "Cuentas" },
-  { href: "/categorias", label: "Categorías" },
-  { href: "/presupuestos", label: "Presupuestos" },
-  { href: "/metas", label: "Metas" },
-  { href: "/recurrentes", label: "Recurrentes" },
-  { href: "/reportes", label: "Reportes" },
-  { href: "/ajustes", label: "Ajustes" },
-] as const;
+import { SessionGate } from "./session-gate";
 
+/**
+ * Layout de la app (guía §6.1): barra superior, contenido en max-w-7xl y, en móvil, navegación inferior.
+ * SessionGate exige sesión (C-33) antes de mostrar cualquier vista.
+ */
 export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex flex-1">
-      <aside className="w-56 shrink-0 border-r border-border p-4">
-        <p className="mb-4 font-semibold">Finance Web</p>
-        <nav className="flex flex-col gap-1 text-sm">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="rounded-md px-2 py-1 transition-colors duration-150 hover:bg-muted">
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </aside>
-      <main className="flex-1 p-6">{children}</main>
-    </div>
+    <SessionGate>
+      <div className="flex flex-1 flex-col">
+        <AppHeader />
+        {/* pb-28 en móvil deja libre el contenido bajo la navegación inferior fija. */}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-28 md:pb-6 lg:px-8 lg:pt-6">{children}</main>
+        <BottomNav />
+      </div>
+    </SessionGate>
   );
 }

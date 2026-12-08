@@ -21,8 +21,14 @@ Estado de cada contrato: **Borrador** (en discusión), **Acordado**, **Con mock*
 
 ## Autenticación
 
-Esquema: `packages/shared/src/schemas/auth.ts`. Sin mock por ahora (D-007): si la API no responde,
-el formulario muestra el error de conexión.
+Esquema: `packages/shared/src/schemas/auth.ts`. Mock: MSW en `apps/web/src/mocks/` (T-201), con un
+usuario de demostración (D-013). Con los mocks apagados y sin API, el formulario muestra el error de conexión.
+
+Escenarios de prueba: `?mock-summary=auto|normal|empty|error` y `?mock-delay=<ms>|default` (ver `apps/web/src/mocks/README.md`).
+
+Comportamiento del mock: C-31 acepta solo al usuario de demostración (otro correo o contraseña → 401
+`INVALID_CREDENTIALS`); C-30 crea un usuario en memoria (el correo del usuario de demostración → 409
+`EMAIL_TAKEN`); C-33 responde 401 si no hay sesión ficticia; C-32 la borra.
 
 Forma de `AuthUser`:
 ```ts
@@ -31,10 +37,10 @@ Forma de `AuthUser`:
 
 | ID | Endpoint | Entrada | Respuesta | Errores | Estado |
 |---|---|---|---|---|---|
-| C-30 | `POST /api/auth/register` | `{ name, email, password }` | `{ user: AuthUser }` (201) + cookie de sesión | 400, 409 `EMAIL_TAKEN`, 429 | Borrador |
-| C-31 | `POST /api/auth/login` | `{ email, password }` | `{ user: AuthUser }` (200) + cookie de sesión | 400, 401 `INVALID_CREDENTIALS`, 429 | Borrador |
-| C-32 | `POST /api/auth/logout` | — | 204, borra la cookie | — | Borrador (futuro) |
-| C-33 | `GET /api/auth/me` | — | `{ user: AuthUser }` | 401 | Borrador (futuro) |
+| C-30 | `POST /api/auth/register` | `{ name, email, password }` | `{ user: AuthUser }` (201) + cookie de sesión | 400, 409 `EMAIL_TAKEN`, 429 | Con mock |
+| C-31 | `POST /api/auth/login` | `{ email, password }` | `{ user: AuthUser }` (200) + cookie de sesión | 400, 401 `INVALID_CREDENTIALS`, 429 | Con mock |
+| C-32 | `POST /api/auth/logout` | — | 204, borra la cookie | — | Con mock |
+| C-33 | `GET /api/auth/me` | — | `{ user: AuthUser }` | 401 sin sesión | Con mock |
 
 Reglas:
 - `name`: 1–60 caracteres, sin espacios al inicio o al final. `email`: válido, se guarda en minúsculas.
@@ -87,8 +93,64 @@ Notas:
 | C-13 | `PATCH /api/transactions/:id` | Borrador |
 | C-14 | `DELETE /api/transactions/:id` (borrado lógico) | Borrador |
 
-## Dashboard (se detalla en T-011)
+## Resumen (dashboard)
 
-| ID | Endpoint | Estado |
-|---|---|---|
-| C-20 | `GET /api/reports/summary?from=&to=` (ingresos, gastos, balance del periodo, saldo total, gasto por categoría) | Borrador |
+Esquema: `packages/shared/src/schemas/dashboard.ts` (T-202) · Mock: `apps/web/src/mocks/` (T-202).
+
+| ID | Endpoint | Entrada | Respuesta | Errores | Estado |
+|---|---|---|---|---|---|
+| C-20 | `GET /api/dashboard/summary` | `?from=YYYY-MM-DD&to=YYYY-MM-DD` (opcional; por defecto el mes en curso según `monthStartDay`) | `DashboardSummary` | 400, 401, 500 | Con mock |
+
+Todo lo calcula el backend con las fórmulas de `glosario.md`; el frontend solo lo muestra.
+Montos en centavos (MXN, D-003). Porcentajes como número con 1 decimal (`12.5` = 12.5 %).
+
+```ts
+DashboardSummary {
+  period: { from: string; to: string };            // fechas del periodo mostrado
+  currency: string;                                // moneda principal (MXN)
+  netWorth: {
+    total: number;                                 // patrimonio neto = activos − pasivos
+    assets: number;                                // suma de saldos positivos
+    liabilities: number;                           // deudas (positivo)
+    accounts: { id: string; name: string; type: AccountType; balance: number }[];
+  };
+  cashFlow: {
+    totalIncome: number;
+    totalExpenses: number;
+    netBalance: number;                            // puede ser negativo
+    savingsRate: number | null;                    // null si no hubo ingresos
+    incomeChange: number | null;                   // % vs periodo anterior; null sin datos previos
+    expensesChange: number | null;
+  };
+  expensesByCategory: {                            // ordenado de mayor a menor
+    categoryId: string; name: string; color: string | null; amount: number; share: number;
+  }[];
+  budgets: {
+    id: string; categoryName: string; budgetedAmount: number; spentAmount: number;
+    remainingAmount: number;                       // puede ser negativo (sobregasto)
+    usage: number; status: BudgetStatus;           // on_track | warning | exceeded
+  }[];
+  trend: { date: string; income: number; expenses: number }[];   // un punto por día del periodo
+  goals: {
+    id: string; name: string; targetAmount: number; savedAmount: number;
+    progress: number; deadline: string | null; status: GoalStatus;
+  }[];
+  recentTransactions: {                            // las 5 más recientes
+    id: string; type: TransactionType; amount: number; date: string; description: string | null;
+    categoryName: string | null; accountName: string; toAccountName: string | null; status: TransactionStatus;
+  }[];
+}
+```
+
+Reglas adicionales (T-202):
+- `budgets[].status`: umbral de alerta por defecto 80 % (glosario): `on_track` < 80, `warning` de 80 a 100, `exceeded` > 100.
+- `trend` trae un punto por día de **todo** el periodo, también en el caso vacío y en los días futuros (en 0).
+- `expensesByCategory[].color` puede ser `null`; entonces la UI asigna la paleta de gráficas por posición.
+- Usuario de demostración y datos: `apps/web/src/mocks/data/` (`buildDemoDashboardSummary`, `buildEmptyDashboardSummary`).
+
+Casos que deben existir en el mock (para probar los estados de la pantalla):
+- **Normal:** el usuario de demostración, con 4–6 cuentas (una tarjeta de crédito con saldo negativo),
+  8+ categorías, presupuestos en los tres estados, 2–3 metas y movimientos de todo el mes.
+- **Vacío:** usuario nuevo (creado con C-30): listas vacías y totales en 0, `savingsRate` y cambios en `null`.
+- **Error:** forma de forzar un 500 para ver el estado de error.
+- **Montos grandes:** al menos un saldo de 8 cifras (por ejemplo, $12,345,678.90).

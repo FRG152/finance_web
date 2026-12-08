@@ -1,5 +1,7 @@
 // Cliente HTTP hacia el backend (apps/api). La sesión viaja en cookie httpOnly.
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
+import { USE_MOCKS, whenMocksReady } from "@/mocks/config";
+
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api";
 
 /** Código usado cuando la petición no llega al servidor (sin conexión, API apagada, CORS). */
 export const NETWORK_ERROR = "NETWORK_ERROR";
@@ -43,6 +45,7 @@ async function toApiError(res: Response): Promise<ApiError> {
 
 /** Hace una petición a la API. Lanza `ApiError` si no hay respuesta o si el status no es 2xx. */
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  if (USE_MOCKS) await whenMocksReady();
   let res: Response;
   try {
     res = await fetch(`${API_URL}${path}`, {

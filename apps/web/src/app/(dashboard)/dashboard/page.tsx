@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
+
+import { DashboardView } from "./_components/dashboard-view";
+
+export const metadata: Metadata = {
+  title: "Resumen",
+};
+
+/** Resumen (guía §6.3): datos de C-20 del mes en curso (D-014). */
 export default function DashboardPage() {
-  return (
-    <section className="space-y-2">
-      <h1 className="text-2xl font-semibold">Resumen</h1>
-      <p className="text-muted-foreground">Saldo total, ingresos vs. gastos y a dónde se va tu dinero.</p>
-    </section>
-  );
+  return <DashboardView />;
 }

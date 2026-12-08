@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/ui/password-input";
 import { ApiError } from "@/lib/api";
 import { authFormErrorMessage, EMAIL_TAKEN_MESSAGE, register as registerUser } from "@/lib/auth";
+import { useSetSessionUser } from "@/lib/session";
 import { focusOnMount, useFormError } from "@/lib/use-form-error";
 
 /** "Confirmar contraseña" solo existe en el formulario: no viaja a la API (C-30). */
@@ -38,6 +39,7 @@ const API_FIELDS = ["name", "email", "password"] as const satisfies readonly (ke
 export function RegisterForm() {
   const router = useRouter();
   const formError = useFormError();
+  const setSessionUser = useSetSessionUser();
 
   const {
     register,
@@ -52,7 +54,8 @@ export function RegisterForm() {
   const onSubmit = async ({ name, email, password }: RegisterFormValues) => {
     formError.clear();
     try {
-      await registerUser({ name, email, password });
+      const { user } = await registerUser({ name, email, password });
+      setSessionUser(user);
       router.push("/dashboard"); // D-010: entra directo al Resumen.
     } catch (error) {
       handleError(error);

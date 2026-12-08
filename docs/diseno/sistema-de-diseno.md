@@ -1,6 +1,6 @@
 # Sistema de diseño — Finance Web
 
-**Dueño:** agente `ux-ui` · **Lo implementa:** agente `frontend` · **Versión:** 0.2 (2026-12-08)
+**Dueño:** agente `ux-ui` · **Lo implementa:** agente `frontend` · **Versión:** 0.4.1 (2026-12-08)
 
 Esta guía es la **fuente de verdad visual** de `apps/web`. El frontend construye la UI solo con lo que
 está aquí; si algo falta, se pide con una **CONSULTA UX/UI** y `ux-ui` lo agrega a esta guía antes de
@@ -10,8 +10,8 @@ Referencia de estilo: `docs/diseno/referencia-dashboard.png` (inspiración, no s
 
 > **Estado de implementación:** los tokens de §2 están aplicados en `apps/web/src/app/globals.css`.
 > next-themes está instalado (`src/components/theme-provider.tsx`) y shadcn/ui está configurado
-> (`components.json`, estilo `base-nova`). Existen los componentes de formulario de §5.1. Faltan los
-> demás componentes propios (ver [§9](#9-pendientes)).
+> (`components.json`, estilo `base-nova`). Existen los componentes de formulario (§5.1) y los del
+> Resumen y las gráficas (§5.2). Recharts está instalado. Pendientes en [§9](#9-pendientes).
 
 ---
 
@@ -103,6 +103,14 @@ de la categoría, no por orden de magnitud, para que una categoría conserve su 
 | `--chart-6` | `oklch(0.7 0.01 286)` gris (Otros / Sin categorizar) | `oklch(0.55 0.01 286)` |
 
 Si hay más de 5 categorías, las menores se agrupan en **"Otros"** con `--chart-6`.
+
+**Asignación de color a categorías (regla vigente):** C-20 entrega `expensesByCategory[].color` en `null`
+y ordenado de mayor a menor gasto. La UI asigna `--chart-1` … `--chart-5` **por posición en esa lista**
+y `--chart-6` a "Otros", siempre con `groupCategories()` (`src/components/charts/group-categories.ts`).
+Como la dona y las barras usan la misma función con los mismos datos, una categoría tiene el mismo color
+en todo el Resumen. Entre periodos distintos el color puede cambiar si cambia el orden; se acepta porque el
+Resumen solo muestra el mes en curso (D-014). Si en el futuro la API manda un color por categoría,
+`ux-ui` definirá cómo mapearlo a la paleta (no se usa un color arbitrario sin pasar por los tokens).
 Gráficas de ingresos vs. gastos usan `--income` y `--expense` en lugar de la paleta categórica.
 
 ### 2.5 Tipografía
@@ -114,7 +122,7 @@ Todas las cifras usan `tabular-nums` para que no "bailen" al cambiar.
 
 | Rol | Clases | Uso |
 |---|---|---|
-| Display | `text-4xl md:text-5xl font-medium tracking-tight tabular-nums` | Cifra principal de una tarjeta de resumen (saldo total, disponible) |
+| Display | `text-3xl sm:text-4xl font-medium tracking-tight tabular-nums` | Cifra principal de una tarjeta de resumen (saldo total, disponible) |
 | Cifra | `text-2xl md:text-3xl font-medium tracking-tight tabular-nums` | Cifras de tarjetas secundarias |
 | Título de página | `text-2xl md:text-3xl font-medium tracking-tight` | Saludo / `h1` de cada vista |
 | Título de tarjeta | `text-base font-medium` | `h2` de cada tarjeta |
@@ -188,9 +196,9 @@ Las transferencias muestran "Cuenta origen → Cuenta destino" como subtítulo.
 
 ### 3.3 Modo privado (ocultar montos)
 
-- Estado global en un `PrivacyProvider` (Client Component); se alterna con un botón de ojo
-  (`Eye` / `EyeOff`, `aria-pressed`) en la barra superior. La preferencia se guarda en el perfil
-  (endpoint pendiente) y, mientras tanto, en `localStorage`.
+- Estado global con el hook `usePrivacy()` (`src/lib/privacy.ts`): no necesita provider; se guarda en
+  `localStorage` (`finance:hide-amounts`) y, cuando exista el endpoint, en el perfil. Se alterna con
+  `<PrivacyToggle>` (botón de ojo, `aria-pressed`, "Ocultar montos" / "Mostrar montos") en la barra superior.
 - `<Money>` muestra `$ ••••` con `aria-label="Monto oculto"`. El signo y el ícono de tipo se mantienen.
 - Gráficas: se ocultan los valores de ejes, etiquetas y tooltips (se ven solo formas y porcentajes);
   las tablas alternativas también muestran `••••`.
@@ -243,10 +251,10 @@ Popover, Tooltip) se agregan desde el registro de shadcn en su variante Base UI 
 a estos tokens. Los componentes simples (Button, Input, Label, mensajes) se escriben con elementos
 nativos: Base UI no les agrega comportamiento que necesitemos hoy.
 
-**Imports de shadcn en `globals.css`** (`tw-animate-css` y `shadcn/tailwind.css`): **se posponen.**
-Ninguno de los dos paquetes está instalado y los componentes actuales no los necesitan. Se agregan en la
-misma tarea en la que entre el primer componente de Base UI con animaciones o variantes `data-*`
-(p. ej. Dialog o Select), instalando ambos paquetes como dependencias de `apps/web`.
+**Imports de shadcn en `globals.css`** (`tw-animate-css` y `shadcn/tailwind.css`): **importados en T-204**,
+con el primer componente de Base UI (`DropdownMenu`). Están instalados como devDependencies de `apps/web`
+(`tw-animate-css` y `shadcn`, que trae `shadcn/tailwind.css`) y no definen tokens: solo animaciones
+(`animate-in`, `fade-in-0`…) y variantes `data-open`, `data-closed`, etc.
 
 | Componente | Cuándo usarlo | Notas |
 |---|---|---|
@@ -293,22 +301,108 @@ Si el campo tiene ayuda y error, `aria-describedby` lleva los dos ids (`"passwor
 El foco visible lo pone el estilo global de `:focus-visible` (anillo `ring` de 2 px con separación);
 no se quita en ningún componente.
 
+### 5.2 Componentes del Resumen y gráficas (implementados)
+
+`src/components/ui`:
+
+| Archivo | Exporta | Uso |
+|---|---|---|
+| `money.tsx` | `Money` | Todo monto (§3.1). Props: `cents`, `type?`, `size` (`body` · `figure` · `display`), `compact?`, `colored?`, `currency?`. Sin `type` acepta negativos (saldos, balance) y los muestra con `−`. Respeta el modo privado. Client Component |
+| `privacy-toggle.tsx` | `PrivacyToggle` | Botón de ojo del modo privado (§3.3) |
+| `delta.tsx` | `Delta` | Variación %: `value` (de la API, `null` = "Sin datos del mes anterior") e `increaseIs` (`"good"` para ingresos, `"bad"` para gastos). Signo + ícono + color + texto para lectores |
+| `status-badge.tsx` | `StatusBadge`, `getStatusConfig`, `STATUS_TONE`, `STATUS_BAR` | Estados del glosario (§4): `<StatusBadge kind="budget" status="warning" />`. `getStatusConfig({kind, status}).tone` da el tono para `ProgressBar` |
+| `progress-bar.tsx` | `ProgressBar` | Barra de presupuestos y metas: `value` (`usage` / `progress` de la API), `tone`, `label` (nombre accesible). Se llena hasta 100 % aunque el valor sea mayor |
+| `transaction-type-icon.tsx` | `TransactionTypeIcon` | Círculo con ícono de ingreso / gasto / transferencia (§3.2). Decorativo: el texto lo pone `<Money type>` |
+| `card.tsx` | `Card`, `CardHeader`, `CardTitle`, `CardContent` | Tarjeta base (§5). `CardTitle` es un `h2`. `variant="accent"` para una sola tarjeta destacada |
+| `stat-card.tsx` | `StatCard` | Tarjeta de métrica: `title`, `cents`, `delta?`, `action?`, `description?`, `size?`, `children?` (desglose o mini gráfica) |
+| `empty-state.tsx` | `EmptyState` | `icon`, `title`, `description?`, `action?` (una sola) |
+| `error-state.tsx` | `ErrorState` | `message?`, `onRetry?`, `retrying?`. `role="alert"`. Client Component |
+| `skeleton.tsx` | `Skeleton` | Bloque de carga decorativo; el contenedor lleva `aria-busy="true"` |
+
+`src/components/charts` (Client Components, Recharts):
+
+| Archivo | Exporta | Uso |
+|---|---|---|
+| `chart-container.tsx` | `ChartContainer`, `ChartTable`, `ChartTooltipBox` | Envoltura de toda gráfica: `summary` (conclusión, nombre accesible de la gráfica), `table` (mismos datos para "Ver como tabla"), `legend?` y `layoutClassName?`. Tooltip con estilo del sistema |
+| `group-categories.ts` | `groupCategories` | Top 5 + "Otros" y color por posición (§2.4) |
+| `category-donut-chart.tsx` | `CategoryDonutChart` | Dona + leyenda. Props: `categories` (= `expensesByCategory` de C-20 tal cual), `total` (= `cashFlow.totalExpenses`), `summary?` |
+| `category-bar-list.tsx` | `CategoryBarList` | Alternativa en barras horizontales (sin Recharts; ya es texto accesible). Para Reportes o espacios angostos |
+| `trend-area-chart.tsx` | `TrendAreaChart` | Área de ingresos (`--income`) y gastos (`--expense`). Props: `points` (= `trend` de C-20), `summary`, `lastDate` (hoy, `YYYY-MM-DD`, en la zona del usuario) |
+
+Utilidades: `src/lib/format.ts` (`formatPercent`, `formatShortDate`, `formatLongDate`, `formatMoneyCompact`
+solo para ejes) y `src/lib/use-reduced-motion.ts` (las gráficas no se animan si el usuario lo pidió).
+
+**No leas la hora durante el render** de un Client Component (`new Date()`): Next lo marca como valor
+inestable al prerenderizar. Calcula "hoy" o el saludo en un efecto, en el servidor con la zona del usuario,
+o recíbelo de la API (`period`).
+
 ---
 
 ## 6. Patrones de layout
 
 ### 6.1 Estructura de la app
 
-- **Escritorio (≥ lg):** barra superior dentro de una tarjeta `rounded-xl` (logo · navegación
-  segmentada · acciones: modo privado, notificaciones, ajustes, avatar). Contenido debajo, ancho máximo
-  `max-w-7xl mx-auto`.
-  - La navegación principal tiene 5 destinos: **Resumen, Transacciones, Presupuestos, Metas, Reportes**.
-    Cuentas, Categorías, Recurrentes y Ajustes van en el menú del avatar / "Más".
-- **Tablet (md):** igual, pero la navegación segmentada se reduce a íconos con `aria-label` y tooltip.
-- **Móvil (< md):** barra superior mínima (título de la vista + modo privado + avatar) y
-  **navegación inferior fija** con 5 elementos: Resumen, Transacciones, **[+] (registrar)**,
-  Presupuestos, Más. El botón central es circular `bg-primary`, `size-14`, y abre el registro rápido.
-  Respetar `env(safe-area-inset-bottom)`.
+Implementación: `src/components/app-shell/` (`nav-items.ts`, `app-header.tsx`, `user-menu.tsx`,
+`bottom-nav.tsx`) y `src/app/(dashboard)/layout.tsx`. Los destinos, textos e íconos viven **solo** en
+`nav-items.ts`.
+
+**Destinos e íconos** (lucide, `aria-hidden`; el texto siempre está visible o en `aria-label`):
+
+| Destino | Ruta | Ícono | Dónde aparece |
+|---|---|---|---|
+| Resumen | `/dashboard` | `House` | Navegación principal · barra inferior |
+| Transacciones | `/transacciones` | `ArrowLeftRight` | Navegación principal · barra inferior |
+| Presupuestos | `/presupuestos` | `PiggyBank` | Navegación principal · barra inferior |
+| Metas | `/metas` | `Target` | Navegación principal · "Más" (móvil) |
+| Reportes | `/reportes` | `ChartColumn` | Navegación principal · "Más" (móvil) |
+| Cuentas | `/cuentas` | `Landmark` | Menú del avatar · "Más" (móvil) |
+| Categorías | `/categorias` | `Tags` | Menú del avatar · "Más" (móvil) |
+| Recurrentes | `/recurrentes` | `Repeat` | Menú del avatar · "Más" (móvil) |
+| Ajustes | `/ajustes` | `Settings` | Menú del avatar · "Más" (móvil) |
+| Más | — | `Ellipsis` | Barra inferior (abre menú) |
+| Cerrar sesión | C-32 | `LogOut` | Al final del menú del avatar y de "Más", tras un separador |
+
+Un destino está **activo** si la ruta es la suya o una subruta (`isActive`) y lleva `aria-current="page"`.
+
+**Barra superior** (`AppHeader`)
+- **md y más:** tarjeta `rounded-xl bg-card shadow-card p-3`, dentro de `max-w-7xl`, con margen exterior
+  `px-4 pt-4 lg:px-8 lg:pt-6`. De izquierda a derecha: logo (el de §6.5, enlace a `/dashboard`) ·
+  navegación principal centrada · `PrivacyToggle` · avatar.
+- **Navegación principal:** píldoras dentro de un contenedor `rounded-full bg-muted p-1`, cada destino
+  `h-9 rounded-full`. Activo: `bg-accent text-accent-foreground` (el violeta marca el destino activo,
+  §2.2); inactivo: `text-muted-foreground`, hover `bg-accent-soft text-foreground`.
+  - **lg:** ícono `size-4` + texto.
+  - **md:** solo ícono `size-5`, con `aria-label` y **tooltip** abajo con el nombre (el tooltip no se
+    muestra en lg, donde el texto ya es visible).
+- **Móvil (< md):** sin tarjeta; título de la vista (`text-base font-medium`, el nombre del destino
+  activo; es un `<p>`, el `h1` lo pone cada página) · `PrivacyToggle` · avatar. La navegación va abajo.
+- **Avatar:** círculo `bg-accent-soft text-accent` con la inicial del nombre (`text-sm font-medium`),
+  `aria-label="Menú de {nombre}"`. Abre un `DropdownMenu` (`w-64`, alineado al final): nombre y correo,
+  separador, Cuentas · Categorías · Recurrentes · Ajustes, separador, Cerrar sesión.
+- **Tamaños táctiles:** `PrivacyToggle` y avatar miden `size-11` (44 px) en móvil y `size-9` desde md
+  (§8). Las filas de los menús miden 44 px en móvil (`min-h-11`) y son compactas desde md.
+- **No hay botón de notificaciones ni de ajustes en la barra en esta fase:** no existen notificaciones
+  y Ajustes ya está en el menú del avatar. Cuando existan las alertas de presupuesto, `ux-ui` definirá el
+  botón de notificaciones (ícono `Bell`, junto a `PrivacyToggle`).
+
+**Navegación inferior** (`BottomNav`, solo < md)
+- `nav aria-label="Principal"` fija abajo, `bg-card border-t border-border`, `z-40`, con
+  `padding-bottom: env(safe-area-inset-bottom)`. Cuadrícula de 5: Resumen · Transacciones · **[+]** ·
+  Presupuestos · Más.
+- Cada destino: ícono `size-5` arriba y texto `text-xs` abajo, alto mínimo 56 px (`min-h-14`).
+  Activo: `text-accent font-medium`; inactivo: `text-muted-foreground`, hover `text-foreground`.
+  "Más" se marca activo cuando la vista actual es uno de sus destinos.
+- **[+]:** círculo `size-14 rounded-full bg-primary text-primary-foreground shadow-lg` que sobresale de la
+  barra (`-mt-6`), ícono `Plus size-6`, `aria-label="Registrar transacción"`. **Por ahora lleva a
+  `/transacciones`**; cuando exista el registro rápido abrirá su `Drawer` (§5).
+- **"Más":** `DropdownMenu` hacia arriba (`side="top"`, `align="end"`, `w-56`) con Metas · Reportes ·
+  Cuentas · Categorías · Recurrentes · Ajustes, separador y Cerrar sesión.
+- El contenido de la página deja espacio para la barra: `pb-28` en móvil (`md:pb-6`).
+
+**Destino activo dentro de los menús** (avatar y "Más"): `text-accent font-medium` + `aria-current="page"`.
+El resaltado al pasar el mouse o con el teclado es neutro (`bg-muted`), como define `DropdownMenu`.
+
+**Contenido:** `main` con `max-w-7xl mx-auto px-4 pt-5 lg:px-8 lg:pt-6`.
 
 ### 6.2 Encabezado de vista
 
@@ -320,22 +414,116 @@ a un botón ícono.
 
 ### 6.3 Resumen (dashboard)
 
-Cuadrícula `grid gap-4 md:gap-5`: 1 columna en móvil, 2 en md, 3 en lg. Orden de prioridad
-(también es el orden en móvil):
+Fuente de datos: **C-20** (`GET /api/dashboard/summary`), una sola petición. Muestra el **mes en curso**
+sin selector de periodo (D-014) y solo MXN (D-003). La UI no calcula nada: totales, porcentajes, estados y
+restantes vienen de la API.
 
-1. **Saldo total / Patrimonio neto** con desglose por cuenta (lista con `Money` alineado a la derecha).
-2. **Ingresos y gastos del periodo** (`StatCard` ×2 con `Delta`).
-3. **¿A dónde se va mi dinero?** — distribución por categoría (dona o barras horizontales) + lista top 5.
-4. **Presupuestos** — barras de progreso con `StatusBadge`.
-5. **Disponible** (medidor) y **tendencia** (área), y metas de ahorro.
+**Encabezado de la vista**
+- `h1` (rol *Título de página*): saludo según la hora local del usuario: "Buenos días, {nombre}"
+  (5:00–11:59), "Buenas tardes, {nombre}" (12:00–18:59), "Buenas noches, {nombre}" (19:00–4:59). `{nombre}` es
+  el primer nombre de `AuthUser.name`. Mientras no se conozca la hora (prerender) se muestra "Hola, {nombre}".
+- Subtítulo `text-sm text-muted-foreground`: "Así va tu dinero en {mes} {año}" con el mes de `period.from`
+  ("Así va tu dinero en diciembre 2026").
+- Acción primaria (≥ md): `Button` "Nueva transacción" con ícono `Plus`. En móvil no se repite (es el [+] de
+  la navegación inferior).
 
-Listas de transacciones: fila con `TransactionTypeIcon` · descripción y categoría (subtítulo, con
-fecha) · `<Money type>` a la derecha. En escritorio, `Table` con columnas Fecha, Descripción,
-Categoría, Cuenta, Estado, Monto (alineado a la derecha).
+**Cuadrícula** `grid gap-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3`. El orden del DOM es el de la tabla
+(también es el orden en móvil y el de tabulación):
+
+| # | Tarjeta (título exacto) | Datos de C-20 | Tamaño | Enlace del encabezado |
+|---|---|---|---|---|
+| 1 | Patrimonio neto | `netWorth` | `md:col-span-2 lg:col-span-1 lg:row-span-2` | "Ver cuentas" → `/cuentas` |
+| 2 | Ingresos del mes | `cashFlow.totalIncome`, `incomeChange` | 1 columna | — |
+| 3 | Gastos del mes | `cashFlow.totalExpenses`, `expensesChange` | 1 columna | — |
+| 4 | ¿A dónde se va tu dinero? | `expensesByCategory`, `cashFlow.totalExpenses` | `md:col-span-2` | "Ver reportes" → `/reportes` |
+| 5 | Presupuestos | `budgets` | `md:col-span-2 lg:col-span-1` | "Ver todos" → `/presupuestos` |
+| 6 | Tendencia del mes | `trend`, `cashFlow.netBalance`, `cashFlow.savingsRate` | `md:col-span-2` | — |
+| 7 | Metas de ahorro | `goals` | `md:col-span-2 lg:col-span-1` | "Ver todas" → `/metas` |
+| 8 | Movimientos recientes | `recentTransactions` | `md:col-span-2` | "Ver todas" → `/transacciones` |
+
+En `lg` queda: fila 1 = Patrimonio (alto doble) · Ingresos · Gastos; fila 2 = (Patrimonio) · ¿A dónde se
+va? (2 col); fila 3 = Presupuestos · Tendencia (2 col); fila 4 = Metas · Movimientos (2 col).
+
+Enlaces del encabezado: `Button variant="ghost"` `h-8 px-3 text-xs` con `ChevronRight` a la derecha
+(ícono `aria-hidden`). Si el texto se repite en la vista ("Ver todos"/"Ver todas"), agrega texto oculto
+con el destino: "Ver todos<span class="sr-only"> los presupuestos</span>".
+
+**Contenido de cada tarjeta**
+
+1. **Patrimonio neto** — `StatCard size="display"` con `netWorth.total`. Descripción: "Activos {assets} ·
+   Deudas {liabilities}" (`Money`). Debajo, lista de cuentas (`netWorth.accounts`, en el orden de la API):
+   nombre a la izquierda y `<Money cents={balance} />` a la derecha (las deudas salen con `−`), máximo 6
+   filas; si hay más, última fila "y {n} cuentas más" como enlace a `/cuentas`.
+2. **Ingresos del mes** — `StatCard` con `totalIncome` y `<Delta value={incomeChange} increaseIs="good" />`.
+3. **Gastos del mes** — `StatCard` con `totalExpenses` y `<Delta value={expensesChange} increaseIs="bad" />`.
+   Los totales van en `foreground`, no en rojo/verde (§2.3).
+4. **¿A dónde se va tu dinero?** — `<CategoryDonutChart categories={expensesByCategory}
+   total={totalExpenses} />`. Conclusión por defecto: "La categoría con más gasto es {nombre}, con {share}
+   del total." (no incluye montos, así respeta el modo privado).
+5. **Presupuestos** — Máximo 4, primero los `exceeded`, luego `warning`, luego `on_track` (orden de
+   presentación; dentro de cada grupo, el de la API). Cada fila:
+   - línea 1: `categoryName` + `<StatusBadge kind="budget" status />` a la derecha;
+   - `<ProgressBar value={usage} tone={getStatusConfig(...).tone} label="Uso del presupuesto de {categoría}" />`;
+   - línea 3 `text-xs text-muted-foreground`: "{spentAmount} de {budgetedAmount}" a la izquierda y, a la
+     derecha, "Quedan {remainingAmount}" o, si es negativo, "Te pasaste por {|remainingAmount|}" en
+     `text-expense`.
+   El estado lo calcula la API con umbral de alerta de 80 % (`on_track` < 80, `warning` 80–100,
+   `exceeded` > 100); la UI solo lo muestra.
+6. **Tendencia del mes** — Descripción bajo el título: "Balance del mes {netBalance}" (`Money`, con `−` si
+   es negativo) · "Tasa de ahorro {savingsRate}" o "Sin ingresos este mes" si es `null`. Después,
+   `<TrendAreaChart points={trend} lastDate={hoy} summary />`:
+   - **Días futuros:** el eje X muestra el mes completo, pero la línea **se corta en hoy** (`lastDate`,
+     fecha local del usuario). Los días posteriores (que C-20 manda en 0) no se dibujan, no tienen tooltip y
+     no salen en la tabla. Así no parece que el gasto "cae a cero".
+   - Conclusión: "En {mes} llevas {totalIncome} de ingresos y {totalExpenses} de gastos." Con el modo
+     privado activo: "Ingresos y gastos de {mes}. Los montos están ocultos."
+7. **Metas de ahorro** — Máximo 3, en el orden de la API. Cada fila: `name` + `<StatusBadge kind="goal" />`;
+   `<ProgressBar value={progress} tone=… label="Progreso de la meta {nombre}" />`; `text-xs
+   text-muted-foreground`: "{savedAmount} de {targetAmount}" y, si hay `deadline`, "Para el {fecha larga}".
+8. **Movimientos recientes** — Las 5 de la API, como lista (también en escritorio). Fila: `TransactionTypeIcon`
+   · título · subtítulo · `<Money cents={amount} type={type} />` a la derecha.
+   - Título: `description`; si es `null`, `categoryName`; si también es `null`, "Sin descripción". Para
+     transferencias sin descripción: "Transferencia".
+   - Subtítulo `text-xs text-muted-foreground`: transferencia → "{accountName} → {toAccountName}"; otros →
+     "{categoryName ?? 'Sin categorizar'} · {fecha corta}".
+   - `StatusBadge kind="transaction"` solo si es `pending` (después del monto, en una segunda línea en móvil).
+
+**Estados de la vista**
+
+| Estado | Qué se ve |
+|---|---|
+| **Carga** | El encabezado con el saludo (el subtítulo "Así va tu dinero en…" como `Skeleton h-5 w-56`, porque el mes sale de `period`) y la cuadrícula completa con `Skeleton` en la forma de cada tarjeta: títulos reales visibles, cifras como `Skeleton h-9 w-40`, listas como 4–5 líneas `h-4`, dona como círculo `size-40 rounded-full`, área como bloque `h-56`. `main` con `aria-busy="true"` y un `sr-only` "Cargando tu resumen…". |
+| **Error** (500, red o sin conexión) | Como C-20 es una sola petición, falla todo junto: el encabezado se mantiene y el subtítulo se omite (no hay `period`) y la cuadrícula se reemplaza por una `Card` con `<ErrorState message="No pudimos cargar tu resumen. Revisa tu conexión e inténtalo de nuevo." onRetry />`. 401 → ir a `/login` (no se muestra error). |
+| **Usuario nuevo** (listas vacías, totales en 0) | Cada tarjeta muestra su vacío (tabla siguiente); Ingresos y Gastos muestran `$0.00` con "Sin datos del mes anterior". |
+
+Vacíos por tarjeta (`EmptyState` dentro de la tarjeta, con su título visible):
+
+| Tarjeta | Condición | Ícono | Título | Descripción | Acción |
+|---|---|---|---|---|---|
+| Patrimonio neto | `accounts` vacío | `Landmark` | Aún no tienes cuentas | Agrega tu efectivo, tarjeta o cuenta de banco para ver tu patrimonio. | "Agregar cuenta" → `/cuentas` |
+| ¿A dónde se va tu dinero? | `expensesByCategory` vacío | `ChartPie` | Aún no hay gastos este mes | Cuando registres un gasto verás aquí a dónde se va tu dinero. | — |
+| Presupuestos | `budgets` vacío | `PiggyBank` | Aún no tienes presupuestos | Ponle un límite a una categoría para saber si vas bien. | "Crear presupuesto" → `/presupuestos` |
+| Tendencia del mes | `totalIncome` y `totalExpenses` en 0 | `ChartArea` | Sin movimientos este mes | Tus ingresos y gastos del mes aparecerán aquí. | — |
+| Metas de ahorro | `goals` vacío | `Target` | Aún no tienes metas de ahorro | Define cuánto quieres ahorrar y para cuándo. | "Crear meta" → `/metas` |
+| Movimientos recientes | `recentTransactions` vacío | `Receipt` | Aún no hay movimientos | Registra tu primer gasto para empezar. | "Registrar gasto" (abre el registro rápido) |
+
+Una tarjeta en vacío **oculta el enlace de su encabezado** ("Ver cuentas", "Ver reportes", "Ver todos",
+"Ver todas"): el vacío ya trae su única acción, o no hay nada que ver en el destino.
+
+Las acciones de los vacíos son `Button variant="secondary"`; la única acción primaria de la vista sigue
+siendo "Nueva transacción".
+
+Listas de transacciones fuera del Resumen: fila con `TransactionTypeIcon` · descripción y categoría
+(subtítulo, con fecha) · `<Money type>` a la derecha. En escritorio, `Table` con columnas Fecha,
+Descripción, Categoría, Cuenta, Estado, Monto (alineado a la derecha).
 
 ### 6.4 Gráficas
 
-- Siempre dentro de `ChartContainer`, con colores de §2.4 vía `var(--chart-n)`.
+- Siempre dentro de `ChartContainer` (§5.2), con colores de §2.4 vía `var(--chart-n)`, `var(--income)`,
+  `var(--expense)` (variables crudas: las `--color-*` de `@theme inline` no existen en tiempo de ejecución).
+- Recharts con `accessibilityLayer={false}`: la gráfica es una imagen con nombre (`role="img"` +
+  `summary`) y los datos accesibles están en "Ver como tabla" y en la leyenda.
+- Animación solo si el usuario no pidió reducir movimiento (`useReducedMotion`).
 - Ejes con `text-xs text-muted-foreground`, sin líneas de cuadrícula verticales; horizontales en
   `--border` punteadas. Curvas `type="monotone"`, área con degradado del color al 0 %.
 - Tooltip en `bg-popover rounded-md shadow-lg` con `<Money>`.
@@ -453,11 +641,13 @@ Errores de formulario: debajo del campo, en `text-destructive text-xs`, diciendo
 
 | Pendiente | Responsable | Notas |
 |---|---|---|
-| Instalar Recharts | frontend (con confirmación del usuario) | shadcn/ui, next-themes, lucide-react y sonner ya están instalados |
-| Instalar `tw-animate-css` y `shadcn/tailwind.css` e importarlos en `globals.css` | quien agregue el primer componente de Base UI con animaciones | Ver §5 |
+| ~~Instalar `tw-animate-css` y `shadcn/tailwind.css` e importarlos en `globals.css`~~ | frontend | **Hecho en T-204** (ver §5) |
 | Selector de tema (claro / oscuro) en Ajustes | ux-ui define, frontend implementa | D-008: por ahora siempre claro |
-| Crear `Money`, `TransactionTypeIcon`, `StatusBadge`, `EmptyState`, `ErrorState`, `StatCard`, `Delta` | ux-ui | Componentes base propios |
-| Nuevo layout (barra superior + navegación inferior móvil) | ux-ui define, frontend implementa | Reemplaza el sidebar actual |
+| Página `/dashboard` con C-20 según §6.3 | frontend | Componentes listos en §5.2 |
+| ~~Colocar `PrivacyToggle` en la barra superior~~ | frontend | **Hecho en T-204** |
+| ~~Nuevo layout (barra superior + navegación inferior móvil)~~ | frontend / ux-ui | **Hecho**: implementado en T-204 y revisado en T-206 (§6.1) |
+| Registro rápido (el [+] abre un `Drawer`) | ux-ui define, frontend implementa | Mientras tanto el [+] lleva a `/transacciones` |
+| Botón de notificaciones en la barra | ux-ui | Cuando existan las alertas de presupuesto |
 | Guardar preferencias de tema y modo privado en el perfil | backend | `PATCH /users/me/preferences` con `{ theme, hideAmounts }` |
 
 ---
@@ -469,3 +659,7 @@ Errores de formulario: debajo del campo, en `text-destructive text-xs`, diciendo
 | 0.1 | 2026-12-08 | Versión inicial: tokens claro/oscuro, dinero, estados del glosario, componentes base, layout y estados |
 | 0.1.1 | 2026-12-08 | Tokens aplicados en `globals.css`. La variable cruda de la sombra se llama `--card-shadow` (la clase sigue siendo `shadow-card`). Foco global con `ring` en `:focus-visible` |
 | 0.2 | 2026-12-08 | T-102: tema claro por defecto sin seguir al sistema (D-008); librería base Base UI (D-012) y decisión de posponer `tw-animate-css` y `shadcn/tailwind.css`; componentes de formulario (§5.1); sección Autenticación (§6.5) con layout implementado |
+| 0.3 | 2026-12-08 | T-203: componentes del Resumen y gráficas (§5.2), Recharts instalado (con `react-is` 19); modo privado con `usePrivacy` sin provider (§3.3); regla de color de categorías por posición (§2.4); §6.3 ampliada con mapeo de C-20, textos exactos, días futuros de la tendencia y estados de carga, vacío y error; reglas de gráficas (§6.4). Cifra `display` reducida a `text-3xl sm:text-4xl` para que quepan 8 cifras |
+| 0.3.1 | 2026-12-08 | T-204 (frontend): `DropdownMenu` y `Tooltip` de Base UI desde el registro de shadcn, ajustados a los tokens (resaltado neutro `bg-muted`, popover `shadow-lg`, sin valores arbitrarios); `tw-animate-css` y `shadcn/tailwind.css` importados en `globals.css` (§5, §9). Layout de la app implementado; pendiente de revisión de ux-ui |
+| 0.4 | 2026-12-08 | T-206: revisión del layout de T-204. §6.1 reescrita como quedó implementado (destinos e íconos, barra superior por tamaño, avatar, navegación inferior y [+], estados activos, menús). Sin notificaciones ni ajustes en la barra en esta fase. Corrección: `PrivacyToggle` y avatar a 44 px en móvil (§8) |
+| 0.4.1 | 2026-12-08 | §6.3: confirmadas dos decisiones del Frontend en T-205: en vacío se oculta el enlace del encabezado de la tarjeta; el subtítulo es `Skeleton h-5 w-56` mientras carga y se omite con error |

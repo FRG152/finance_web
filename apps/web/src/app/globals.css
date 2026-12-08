@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Animaciones y variantes data-* de los componentes de Base UI (guía §5). No definen tokens. */
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 /*
  * Sistema de diseño v0.1 — fuente de verdad: docs/diseno/sistema-de-diseno.md

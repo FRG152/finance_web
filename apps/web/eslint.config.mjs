@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generado por `msw init`: no se edita a mano.
+    "public/mockServiceWorker.js",
   ]),
 ]);
 

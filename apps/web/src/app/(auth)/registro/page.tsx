@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { RedirectIfAuthenticated } from "../redirect-if-authenticated";
 import { RegisterForm } from "./register-form";
 
 export const metadata: Metadata = {
@@ -7,5 +8,10 @@ export const metadata: Metadata = {
 };
 
 export default function RegisterPage() {
-  return <RegisterForm />;
+  return (
+    <>
+      <RedirectIfAuthenticated />
+      <RegisterForm />
+    </>
+  );
 }
