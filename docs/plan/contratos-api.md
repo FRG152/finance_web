@@ -19,6 +19,33 @@ Estado de cada contrato: **Borrador** (en discusión), **Acordado**, **Con mock*
   ```
   Códigos: `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `NOT_FOUND` (404), `CONFLICT` (409), `INTERNAL_ERROR` (500).
 
+## Autenticación
+
+Esquema: `packages/shared/src/schemas/auth.ts`. Sin mock por ahora (D-007): si la API no responde,
+el formulario muestra el error de conexión.
+
+Forma de `AuthUser`:
+```ts
+{ id: string; name: string; email: string; baseCurrency: string }
+```
+
+| ID | Endpoint | Entrada | Respuesta | Errores | Estado |
+|---|---|---|---|---|---|
+| C-30 | `POST /api/auth/register` | `{ name, email, password }` | `{ user: AuthUser }` (201) + cookie de sesión | 400, 409 `EMAIL_TAKEN`, 429 | Borrador |
+| C-31 | `POST /api/auth/login` | `{ email, password }` | `{ user: AuthUser }` (200) + cookie de sesión | 400, 401 `INVALID_CREDENTIALS`, 429 | Borrador |
+| C-32 | `POST /api/auth/logout` | — | 204, borra la cookie | — | Borrador (futuro) |
+| C-33 | `GET /api/auth/me` | — | `{ user: AuthUser }` | 401 | Borrador (futuro) |
+
+Reglas:
+- `name`: 1–60 caracteres, sin espacios al inicio o al final. `email`: válido, se guarda en minúsculas.
+  `password`: al crear usuario, 8–72 caracteres (D-010); al iniciar sesión, solo obligatoria y máximo 72. No se recorta.
+- Los mensajes de error siguen las tablas de `docs/diseno/sistema-de-diseno.md` §6.5.
+- `baseCurrency` en `AuthUser`: código ISO 4217 de 3 letras (ver reglas comunes). Se ajusta en T-104.
+- El backend debe validar C-30 y C-31 con `loginSchema` y `registerSchema` de `@finance/shared`.
+- El 401 del login no dice si el correo existe: "Correo o contraseña incorrectos".
+- 429 `RATE_LIMITED`: demasiados intentos; se muestra "Espera un momento e inténtalo de nuevo".
+- Nuevos códigos de error: `EMAIL_TAKEN` (409), `INVALID_CREDENTIALS` (401), `RATE_LIMITED` (429).
+
 ## Cuentas
 
 Esquema: `packages/shared/src/schemas/account.ts` · Mock: según D-001.

@@ -4,51 +4,60 @@ Plan vivo del proyecto. Lo mantiene el agente Planner.
 Estados: **Pendiente**, **En curso**, **Bloqueada**, **Hecha**.
 
 ## Objetivo actual
-Construir el frontend (`apps/web`) con **datos simulados (mocks)** que respetan los contratos de
-`docs/plan/contratos-api.md`, de modo que el backend pueda llegar después sin rehacer pantallas.
+Dejar el tema **claro por defecto** y construir los formularios de **Inicio de sesión** y **Crear usuario**.
+Los mocks y el recorrido Cuentas → Transacciones → Dashboard quedan para después (decisión del usuario, 2026-12-08).
 
 ## Fases
 | Fase | Contenido | Estado |
 |---|---|---|
-| 0. Bases | Sistema de diseño, capa de datos con mocks, layout y navegación | En curso |
-| 1. Primer recorrido | Cuentas → Transacciones → Dashboard | Pendiente |
-| 2. Organización y control | Categorías, presupuestos, metas | Pendiente |
-| 3. Automatización y análisis | Recurrentes, reportes | Pendiente |
-| 4. Backend real | API NestJS que cumple los contratos; apagar mocks | Pendiente: Backend |
+| 0. Bases | Sistema de diseño v0.2, tema claro por defecto, componentes de formulario | Hecha |
+| 1. Autenticación (UI) | Inicio de sesión y Crear usuario | Hecha (falta la API real) |
+| 2. Primer recorrido | Capa de datos, layout, Cuentas → Transacciones → Dashboard | Pendiente (pospuesta) |
+| 3. Organización y control | Categorías, presupuestos, metas | Pendiente |
+| 4. Automatización y análisis | Recurrentes, reportes | Pendiente |
+| 5. Backend real | API NestJS que cumple los contratos | Pendiente: Backend |
 
-## Tareas
+## Tareas actuales
 
-| ID | Tarea | Responsable | Depende de | Paralelo con | Estado |
+| ID | Tarea | Responsable | Depende de | Enviada | Estado |
 |---|---|---|---|---|---|
-| T-001 | Sistema de diseño: tokens, tema claro/oscuro, componentes base y `sistema-de-diseno.md` | UX/UI | ninguna | T-002, T-003 | Pendiente |
-| T-002 | Capa de datos: `api.ts`, TanStack Query e interruptor de mocks | Frontend | D-001 | T-001 | Bloqueada (espera D-001) |
-| T-003 | Contrato de cuentas en `packages/shared` (esquemas Zod) + datos de mock | Frontend | T-002 | T-001 | Pendiente |
-| T-004 | Diseño del layout y la navegación (escritorio y móvil) | UX/UI | T-001 | T-003 | Pendiente |
-| T-005 | Implementar layout y navegación | Frontend | T-004 | — | Pendiente |
-| T-006 | Diseño de la pantalla Cuentas (lista, estados, formulario) | UX/UI | T-001 | T-003, T-005 | Pendiente |
-| T-007 | Pantalla Cuentas con mocks (listar, crear, editar, archivar) | Frontend | T-003, T-005, T-006 | — | Pendiente |
-| T-008 | Contrato de transacciones (C-10 a C-14) + mocks | Frontend | T-003 | T-006, T-007 | Pendiente |
-| T-009 | Diseño de la pantalla Transacciones y del registro rápido | UX/UI | T-001 | T-007, T-008 | Pendiente |
-| T-010 | Pantalla Transacciones con mocks | Frontend | T-008, T-009 | — | Pendiente |
-| T-011 | Contrato del resumen del dashboard + mocks | Frontend | T-008 | T-010 | Pendiente |
-| T-012 | Diseño del dashboard | UX/UI | T-001 | T-010, T-011 | Pendiente |
-| T-013 | Dashboard con mocks | Frontend | T-011, T-012 | — | Pendiente |
+| T-001 | Sistema de diseño: guía v0.1.1 y tokens en `globals.css` | UX-UI | ninguna | — | Hecha |
+| T-101 | Instalar shadcn/ui y next-themes; tema claro por defecto | Frontend | ninguna | 2026-12-08 (a mano) | Hecha (revisada: lint y build pasan) |
+| T-102 | Guía (tema claro, base de shadcn), componentes de formulario y diseño de Inicio de sesión y Crear usuario | UX-UI | T-101, D-012 | 2026-12-08 a UX/UI | Hecha (revisada: lint y build pasan; guía v0.2) |
+| T-103 | Esquemas Zod de autenticación en `packages/shared` | Frontend | ninguna | 2026-12-08 a Frontend | Hecha (revisada: build pasa, validaciones comprobadas) |
+| T-104 | Formularios de Inicio de sesión y Crear usuario; portada con "Crear usuario" (D-009) | Frontend | T-102, T-103 | 2026-12-08 a Frontend | Hecha (revisada: build y lint pasan) |
 
-Los encargos se escriben cuando sus dependencias están por terminar, para que lleven el contexto al día.
+Notas de T-101: shadcn se configuró a mano (`components.json`, `cn()`), porque `shadcn init` reescribía los
+tokens. Los imports `tw-animate-css` y `shadcn/tailwind.css` se agregan con el primer componente de Base UI que los necesite (decisión de UX-UI en T-102).
+
+## Tareas pospuestas
+| ID | Tarea | Responsable |
+|---|---|---|
+| T-002 | Capa de datos: `api.ts`, TanStack Query e interruptor de mocks (espera D-001) | Frontend |
+| T-003 | Contrato de cuentas en `packages/shared` + mocks | Frontend |
+| T-004 / T-005 | Layout y navegación: diseño / implementación | UX/UI → Frontend |
+| T-006 / T-007 | Pantalla Cuentas: diseño / implementación | UX/UI → Frontend |
+| T-008 a T-010 | Transacciones: contrato, diseño, pantalla | Frontend, UX/UI |
+| T-011 a T-013 | Dashboard: contrato, diseño, pantalla | Frontend, UX/UI |
 
 ### Pendientes para agentes que aún no existen
-- **Pendiente: Backend** — implementar en `apps/api` cada contrato de `contratos-api.md` (empezando por C-01 a C-05).
-- **Pendiente: Testing** — pruebas de los esquemas de `packages/shared` y de los flujos Cuentas → Transacciones → Dashboard.
-- **Pendiente: Reviewer** — revisar T-002 (capa de datos) y la primera pantalla (T-007).
+- **Pendiente: Backend** — implementar C-30 y C-31 validando con `loginSchema` y `registerSchema` de `@finance/shared`. El login fallido debe responder 401 con código `INVALID_CREDENTIALS` (no `UNAUTHORIZED`): el frontend depende de ese código. Luego, los contratos de cuentas.
+- **Pendiente: Testing** — pruebas de los esquemas de autenticación y de los formularios.
+- **Pendiente: Reviewer** — revisar T-104 (formularios de autenticación).
 
 ## Decisiones
 
 | ID | Fecha | Decisión | Estado |
 |---|---|---|---|
-| D-001 | 2026-12-08 | Cómo implementar los mocks (MSW o adaptador propio en `api.ts`) | Pendiente: usuario |
-| D-002 | 2026-12-08 | ¿Una cuenta puede empezar con deuda (saldo inicial negativo, p. ej. tarjeta de crédito)? | Pendiente: usuario |
-| D-003 | 2026-12-08 | ¿El primer recorrido maneja una sola moneda (MXN) o varias? | Pendiente: usuario |
-| D-004 | 2026-12-08 | Los montos viajan en JSON como **enteros en centavos** (`number`), aunque en la BD sean `BigInt`. | Tomada (ya está en `packages/shared`) |
-| D-005 | 2026-12-08 | Una transferencia es **un solo registro** con `accountId` (origen) y `toAccountId` (destino). | Tomada (ya está en `schema.prisma`) |
-| D-006 | 2026-12-08 | El saldo (`balance`) lo calcula el backend y viene en la respuesta; el frontend no lo calcula. | Tomada |
-| D-007 | 2026-12-08 | Mientras haya mocks, se asume un usuario con sesión iniciada; login y registro se planifican con el Backend. | Tomada |
+| D-001 | 2026-12-08 | Cómo implementar los mocks (MSW o adaptador propio) | Pospuesta |
+| D-002 | 2026-12-08 | ¿Una cuenta puede empezar con deuda (saldo inicial negativo)? | Pospuesta |
+| D-003 | 2026-12-08 | ¿Una sola moneda (MXN) o varias en el primer recorrido? | Pospuesta |
+| D-004 | 2026-12-08 | Los montos viajan en JSON como enteros en centavos (`number`). | Tomada |
+| D-005 | 2026-12-08 | Una transferencia es un solo registro con `accountId` y `toAccountId`. | Tomada |
+| D-006 | 2026-12-08 | El saldo lo calcula el backend; el frontend no lo calcula. | Tomada |
+| D-007 | 2026-12-08 | Mocks y recorrido de cuentas se posponen; primero tema claro y autenticación. | Tomada (usuario) |
+| D-008 | 2026-12-08 | La web abre en **tema claro por defecto**; no sigue el tema del sistema operativo. El oscuro queda disponible para un selector futuro. | Tomada (usuario) |
+| D-009 | 2026-12-08 | Las pantallas se llaman **"Inicio de sesión"** y **"Crear usuario"**. "Cuenta" queda reservada para las cuentas de dinero del glosario. | Tomada (usuario) |
+| D-010 | 2026-12-08 | Reglas de contraseña: mínimo 8 caracteres, máximo 72. Después de crear el usuario entra directo al Resumen. | Tomada (usuario) |
+| D-011 | 2026-12-08 | Instalar shadcn/ui, next-themes, react-hook-form y @hookform/resolvers en `apps/web`. | Tomada (usuario) |
+| D-012 | 2026-12-08 | Librería base de shadcn: **Base UI** (`base-nova`, ya en `components.json`). | Tomada (usuario) |
