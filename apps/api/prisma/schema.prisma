@@ -1,0 +1,242 @@
+// Modelo de datos de Finance Web. Los términos siguen glosario.md.
+// Reglas:
+//  - Todos los montos son enteros en centavos (BigInt) y siempre positivos;
+//    el tipo de la transacción indica si suma o resta.
+//  - Toda tabla de datos pertenece a un usuario (userId).
+//  - El saldo de una cuenta se calcula a partir de sus transacciones.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Enums ─────────────
+
+enum AccountType {
+  cash
+  bank
+  credit_card
+  savings
+  investment
+  digital_wallet
+}
+
+enum TransactionType {
+  income
+  expense
+  transfer
+}
+
+enum TransactionStatus {
+  pending
+  cleared
+  reconciled
+}
+
+enum CategoryKind {
+  income
+  expense
+}
+
+enum Frequency {
+  daily
+  weekly
+  biweekly
+  monthly
+  yearly
+}
+
+enum GoalStatus {
+  active
+  completed
+  paused
+  overdue
+}
+
+// ───────────── Usuario ─────────────
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String?
+  baseCurrency  String   @default("MXN") @db.Char(3)
+  timezone      String   @default("America/Mexico_City")
+  monthStartDay Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  accounts     Account[]
+  categories   Category[]
+  tags         Tag[]
+  transactions Transaction[]
+  budgets      Budget[]
+  savingsGoals SavingsGoal[]
+  recurring    RecurringTransaction[]
+}
+
+// ───────────── Cuentas ─────────────
+
+model Account {
+  id             String      @id @default(cuid())
+  userId         String
+  name           String
+  type           AccountType
+  currency       String      @default("MXN") @db.Char(3)
+  initialBalance BigInt      @default(0)
+  isArchived     Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user              User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]          @relation("AccountTransactions")
+  incomingTransfers Transaction[]          @relation("TransferDestination")
+  recurring         RecurringTransaction[]
+
+  @@index([userId])
+}
+
+// ───────────── Clasificación ─────────────
+
+model Category {
+  id        String       @id @default(cuid())
+  userId    String
+  name      String
+  kind      CategoryKind
+  parentId  String?
+  icon      String?
+  color     String?
+  isDefault Boolean      @default(false)
+  createdAt DateTime     @default(now())
+
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent        Category?              @relation("Subcategories", fields: [parentId], references: [id])
+  subcategories Category[]             @relation("Subcategories")
+  transactions  Transaction[]
+  budgets       Budget[]
+  recurring     RecurringTransaction[]
+
+  @@unique([userId, name, parentId])
+  @@index([userId])
+}
+
+model Tag {
+  id           String           @id @default(cuid())
+  userId       String
+  name         String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions TransactionTag[]
+
+  @@unique([userId, name])
+}
+
+// ───────────── Movimientos ─────────────
+
+model Transaction {
+  id          String            @id @default(cuid())
+  userId      String
+  type        TransactionType
+  status      TransactionStatus @default(cleared)
+  amount      BigInt
+  date        DateTime          @db.Date
+  description String?
+  note        String?
+  accountId   String
+  toAccountId String? // solo transferencias
+  categoryId  String?
+  recurringId String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  deletedAt   DateTime? // borrado lógico
+
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account   Account               @relation("AccountTransactions", fields: [accountId], references: [id])
+  toAccount Account?              @relation("TransferDestination", fields: [toAccountId], references: [id])
+  category  Category?             @relation(fields: [categoryId], references: [id])
+  recurring RecurringTransaction? @relation(fields: [recurringId], references: [id])
+  tags      TransactionTag[]
+
+  @@index([userId, date])
+  @@index([userId, categoryId, date])
+  @@index([accountId])
+}
+
+model TransactionTag {
+  transactionId String
+  tagId         String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  tag           Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([transactionId, tagId])
+}
+
+model RecurringTransaction {
+  id             String          @id @default(cuid())
+  userId         String
+  type           TransactionType
+  amount         BigInt
+  description    String?
+  frequency      Frequency
+  startDate      DateTime        @db.Date
+  endDate        DateTime?       @db.Date
+  nextRunDate    DateTime        @db.Date
+  isSubscription Boolean         @default(false)
+  isActive       Boolean         @default(true)
+  accountId      String
+  categoryId     String?
+  createdAt      DateTime        @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account      Account       @relation(fields: [accountId], references: [id])
+  category     Category?     @relation(fields: [categoryId], references: [id])
+  transactions Transaction[]
+
+  @@index([nextRunDate, isActive])
+}
+
+// ───────────── Planificación ─────────────
+
+model Budget {
+  id             String    @id @default(cuid())
+  userId         String
+  categoryId     String? // null = presupuesto total
+  amount         BigInt
+  period         Frequency @default(monthly)
+  alertThreshold Int       @default(80) // porcentaje
+  rollover       Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id])
+
+  @@index([userId])
+}
+
+model SavingsGoal {
+  id           String     @id @default(cuid())
+  userId       String
+  name         String
+  targetAmount BigInt
+  deadline     DateTime?  @db.Date
+  status       GoalStatus @default(active)
+  createdAt    DateTime   @default(now())
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contributions Contribution[]
+
+  @@index([userId])
+}
+
+model Contribution {
+  id        String   @id @default(cuid())
+  goalId    String
+  amount    BigInt
+  date      DateTime @db.Date
+  createdAt DateTime @default(now())
+
+  goal SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+}
