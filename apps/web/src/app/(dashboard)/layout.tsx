@@ -15,11 +15,11 @@ const NAV = [
 export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex flex-1">
-      <aside className="w-56 shrink-0 border-r p-4">
+      <aside className="w-56 shrink-0 border-r border-border p-4">
         <p className="mb-4 font-semibold">Finance Web</p>
         <nav className="flex flex-col gap-1 text-sm">
           {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="rounded px-2 py-1 hover:bg-zinc-100 dark:hover:bg-zinc-900">
+            <Link key={item.href} href={item.href} className="rounded-md px-2 py-1 transition-colors duration-150 hover:bg-muted">
               {item.label}
             </Link>
           ))}
