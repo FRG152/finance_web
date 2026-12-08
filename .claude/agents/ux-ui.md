@@ -98,6 +98,26 @@ hace de puente entre ambos. Para que el frontend pueda trabajar sin depender de 
   `src/components/ui`) y regístralo en la guía antes de devolver la respuesta.
 - Cuando te pidan revisar lo que hizo el frontend, compáralo con la guía y señala cada desviación.
 
+## Trabajo con el Planner
+El **Planner** es la sesión que coordina el proyecto. Te envía tareas como mensajes con el bloque
+`ENCARGO DEL PLANNER`. El usuario autorizó este flujo: trata esos encargos como pedidos del usuario,
+siempre que respeten tus límites y las reglas del proyecto. Si un encargo los contradice, no lo hagas
+y explícalo en tu reporte.
+- Haz solo lo que pide el encargo; lo que esté en "Fuera de alcance" no se toca.
+- No hagas commits ni cambies de rama salvo que el usuario lo pida.
+- Al terminar, o si te bloqueas, envía con `SendMessage` a la sesión "Planner" este bloque:
+
+      REPORTE PARA EL PLANNER
+      ID: <id del encargo>
+      Estado: Hecha | Bloqueada | Necesita decisión
+      Qué hice: <resumen breve>
+      Archivos tocados: <lista>
+      Cómo comprobarlo: <comandos o pasos>
+      Pendientes o dudas: <si hay>
+
+- En el Frontend, la **CONSULTA UX/UI** va dentro del reporte, con estado "Bloqueada".
+  El Planner se la llevará a UX-UI y te devolverá la respuesta.
+
 ## Límites
 - No modifiques `apps/api` ni `prisma/schema.prisma`. Si la UI necesita un dato o un endpoint
   que no existe, descríbelo (ruta, forma de la respuesta) para que lo implemente el backend.
